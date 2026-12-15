@@ -253,9 +253,13 @@
           class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/70 transition cursor-pointer">
           4. Rekap Bulanan &amp; Antar Waktu
         </button>
+        <button data-tab="rekap-store" type="button"
+          class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/70 transition cursor-pointer">
+          5. Rekap Store
+        </button>
         <button data-tab="aturan-konfigurasi" type="button"
           class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/70 transition cursor-pointer">
-          5. Aturan &amp; Konfigurasi
+          6. Aturan &amp; Konfigurasi
         </button>
       </nav>
     </div>
@@ -370,7 +374,39 @@
       <div id="monthlyMatrixContainer" class="p-4 overflow-x-auto custom-scrollbar"></div>
     </section>
 
-    <!-- Tab 5: Aturan & Konfigurasi -->
+    <!-- Tab 5: Rekap Store -->
+    <section id="tab-rekap-store" class="tab-panel hidden bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+      <div class="p-4 sm:px-6 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">Rekap per Store</h2>
+          <p class="text-xs text-slate-500">Tanggal kunjungan selaras dengan teknisi MRO serta daftar pekerjaan per tanggal</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="storeSortSelect"
+            class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="ITEMS_DESC">Urutkan: Item Pekerjaan Terbanyak</option>
+            <option value="VISITS_DESC">Urutkan: Kunjungan Terbanyak</option>
+            <option value="NAME_ASC">Urutkan: Nama Store (A–Z)</option>
+          </select>
+          <span id="countRekapStore" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">0 store</span>
+        </div>
+      </div>
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+              <th class="py-3 px-3.5 whitespace-nowrap">Nama Store</th>
+              <th class="py-3 px-3.5 min-w-[260px]">Tanggal Kunjungan &amp; Tim / Teknisi MRO</th>
+              <th class="py-3 px-3.5 min-w-[320px]">Daftar Pekerjaan (Sesuai Tanggal)</th>
+              <th class="py-3 px-3.5 whitespace-nowrap">Total Item</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyRekapStore" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab 6: Aturan & Konfigurasi -->
     <section id="tab-aturan-konfigurasi" class="tab-panel hidden space-y-6">
       <!-- Daftar Aturan Pengolahan Laporan MRO (Bisa Diubah & Ditambah) -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 sm:p-6">
@@ -513,16 +549,18 @@
   <footer class="bg-white border-t border-slate-200 py-4 px-4 sm:px-6 lg:px-8 mt-8">
     <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
       <span>Aplikasi Pengolah Laporan Teknisi MRO — Berjalan 100% lokal di browser Anda.</span>
-      <span>Mendukung ekspor CSV &amp; Excel (.xls)</span>
+      <span>Mendukung ekspor CSV &amp; Excel (.xlsx)</span>
     </div>
   </footer>
 
   <script>
     /**
      * =========================================================================
-     * KONFIGURASI DEFAULT & DATA CONTOH
+     * KONFIGURASI DEFAULT & PENYIMPANAN LOKAL (LOCALSTORAGE)
      * =========================================================================
      */
+    const STORAGE_KEY = 'rekap_mro_whatsapp_config_v1';
+
     const DEFAULT_TECHNICIANS = [
       {
         canonical: 'Lukmanul Hakim',
@@ -689,7 +727,7 @@ banyumanik = Semarang Banyumanik`;
       {
         id: 4,
         title: 'Status Pekerjaan',
-        description: '✅ = Selesai; ❌ atau ❎ = Belum / Kendala; tanda - = tidak mencantumkan tanda (mis. reset CCTV & cleaning); menulis "progres" = Dalam proses.',
+        description: 'Tanda "-" atau "✅" = Selesai; "❌" atau "❎" = Belum / Kendala; menulis "progres" = Dalam proses.',
         actionType: 'note',
         keywords: []
       },
@@ -702,8 +740,8 @@ banyumanik = Semarang Banyumanik`;
       },
       {
         id: 6,
-        title: 'Deduplikasi & "Dengan"',
-        description: 'Laporan ganda (isi sama di hari yang sama) hanya dihitung sekali. Kolom Dengan diisi jika menyebut rekan kerja bersama.',
+        title: 'Deduplikasi & "Dengan" / "@"',
+        description: 'Laporan ganda (isi sama di hari yang sama) hanya dihitung sekali. Tanda "@" atau kata "dengan/bersama" menduplikasi store & pekerjaan ke teknisi terkait.',
         actionType: 'note',
         keywords: []
       },
@@ -733,44 +771,33 @@ banyumanik = Semarang Banyumanik`;
       }));
     }
 
-    const SAMPLE_WHATSAPP_CHAT = `[02/11/2026, 09:15:00] Moo Mro Mas Abriyanto: KacamataMoo Cipayung.
-- pengecatan area depan store ✅
-<Media omitted>
+    function cloneTechnicians(list) {
+      return list.map(t => ({
+        canonical: t.canonical,
+        label: t.label,
+        aliases: [...t.aliases]
+      }));
+    }
 
-[02/11/2026, 10:05:00] Moo Mro Mas Alfin: KacamataMoo Tebet
-- perbaikan plafon jebol ✅
-- perbaikan gagang pintu tidak bisa di kunci ✅
-
-[02/11/2026, 10:08:00] Moo Mro Mas Alfin: KacamataMoo Tebet
-- perbaikan plafon jebol ✅
-- perbaikan gagang pintu tidak bisa di kunci ✅
-
-[02/11/2026, 11:20:00] Moo Mro Najib: KacamataMoo Cimahi
-Aquaproof talang air sobek ✅
-Perbaikan exhaustfan jatuh kamar mess ✅
-
-[02/11/2026, 14:10:00] Mas Fahri: Cikarang
-- instalasi /perbaikan jalur acp mati ✅
-Saklar ✅ trafo 16.6A ✅
-
-[03/11/2026, 00:18:00] Mas Fahri: Bintaro Sektor 5 bersama Najib
-- pemindahan stop kontak cctv parkiran dr luar ke dalam ✅
-- perapian plafon dinding retak ❌
-
-[03/11/2026, 09:30:00] Moo Mro Mas Abriyanto: KacamataMoo Jatibening.
-- pengecekan kunci pintu utama yg tidak bisa di buka ✅
-- Nat ulang granit LT2 (granit nganggkat) progres
-
-[03/11/2026, 11:45:00] Moo Mro Najib: KacamataMoo Buah Batu
-Pasang exhaust fan di kamar mess ✅
-Perbaikan engsel pintu toilet mess ❎
-
-[03/11/2026, 13:20:00] Kacamatamoo Sipil Pak Lukman: Moo Dramaga Bogor
-Perbaikan kabel ampli fayer yg buyi dengung ✅
-
-[03/11/2026, 15:00:00] Kacamatamoo Sipil Pak Lukman: Moo Pandu Raya
-Penambahan trafo 10A lampu neonboxACP ✅
-Reset CCTV dan cleaning -`;
+    /**
+     * Parsing daftar konfigurasi alias nama store
+     */
+    function parseStoreAliases(text) {
+      const map = new Map();
+      const lines = String(text || '').split(/\r?\n/);
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#')) continue;
+        const eqIdx = trimmed.indexOf('=');
+        if (eqIdx === -1) continue;
+        const key = trimmed.slice(0, eqIdx).trim().toLowerCase();
+        const val = trimmed.slice(eqIdx + 1).trim();
+        if (key && val) {
+          map.set(key, val);
+        }
+      }
+      return map;
+    }
 
     const state = {
       rawText: '',
@@ -795,16 +822,51 @@ Reset CCTV dan cleaning -`;
         matrixRange: 'ALL',
         month: 'ALL',
         customFrom: '',
-        customTo: ''
+        customTo: '',
+        storeSort: 'ITEMS_DESC'
       }
     };
 
-    function cloneTechnicians(list) {
-      return list.map(t => ({
-        canonical: t.canonical,
-        label: t.label,
-        aliases: [...t.aliases]
-      }));
+    function savePersistentConfig() {
+      try {
+        const payload = {
+          technicians: state.technicians,
+          storeAliasesText: Array.from(state.storeAliasMap.entries())
+            .map(([k, v]) => `${k} = ${v}`)
+            .join('\n'),
+          rules: state.rules
+        };
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (err) {
+        // Abaikan jika browser memblokir localStorage
+      }
+    }
+
+    function loadPersistentConfig() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.technicians) && parsed.technicians.length > 0) {
+          state.technicians = cloneTechnicians(parsed.technicians);
+        }
+        if (typeof parsed.storeAliasesText === 'string' && parsed.storeAliasesText.trim()) {
+          state.storeAliasMap = parseStoreAliases(parsed.storeAliasesText);
+        }
+        if (Array.isArray(parsed.rules) && parsed.rules.length > 0) {
+          state.rules = cloneRules(parsed.rules);
+        }
+      } catch (err) {
+        // Gunakan konfigurasi default jika data tersimpan tidak valid
+      }
+    }
+
+    function clearPersistentConfig() {
+      try {
+        window.localStorage.removeItem(STORAGE_KEY);
+      } catch (err) {
+        // Abaikan jika browser memblokir localStorage
+      }
     }
 
     /**
@@ -841,6 +903,10 @@ Reset CCTV dan cleaning -`;
       return String(n).padStart(2, '0');
     }
 
+    function escapeRegExp(string) {
+      return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
     /**
      * Mengubah tanggal/jam ekspor WhatsApp menjadi objek standar:
      * { isoDate: 'YYYY-MM-DD', displayDate: 'DD/MM/YYYY', time: 'HH:MM' }
@@ -861,7 +927,6 @@ Reset CCTV dan cleaning -`;
         let month;
         let year;
 
-        // Jika bagian pertama adalah tahun 4 digit (YYYY/MM/DD)
         if (rawDate.trim().match(/^\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}$/)) {
           year = p0;
           month = p1;
@@ -869,7 +934,6 @@ Reset CCTV dan cleaning -`;
         } else {
           year = p2 < 100 ? p2 + 2000 : p2;
 
-          // Deteksi pola keseluruhan file apakah memakai MM/DD/YYYY (bulan di depan) atau DD/MM/YYYY (hari di depan)
           const dateHeaderMatches = Array.from((state.rawText || '').matchAll(/\[?(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\]?/g));
           let monthFirstScore = 0;
           let dayFirstScore = 0;
@@ -881,12 +945,10 @@ Reset CCTV dan cleaning -`;
           }
           const hasAmPmInFile = /\b\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4},?\s+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?\s*(?:AM|PM)\b/i.test(state.rawText || '');
 
-          // Jika bagian kedua > 12 (mis. 10/18/2026), maka format file adalah MM/DD/YYYY (p0 = bulan, p1 = hari)
           if (p1 > 12 && p0 >= 1 && p0 <= 12) {
             month = p0;
             day = p1;
           } else if (p0 > 12 && p1 >= 1 && p1 <= 12) {
-            // Bagian pertama > 12 (mis. 18/10/2026), maka format DD/MM/YYYY (p0 = hari, p1 = bulan)
             day = p0;
             month = p1;
           } else if (hasAmPmInFile || monthFirstScore > dayFirstScore) {
@@ -900,10 +962,9 @@ Reset CCTV dan cleaning -`;
 
         if (month < 1 || month > 12 || day < 1 || day > 31) return null;
 
-        // Parse jam & menit (mendukung format 12 jam AM/PM atau 24 jam serta pemisah titik/titik dua)
         let timeStr = (rawTime || '00:00').trim();
         const ampmMatch = timeStr.match(/\b(am|pm|pagi|siang|sore|malam)\b/i);
-        let period = ampmMatch ? ampmMatch[1].toLowerCase() : '';
+        const period = ampmMatch ? ampmMatch[1].toLowerCase() : '';
         timeStr = timeStr.replace(/\b(am|pm|pagi|siang|sore|malam)\b/i, '').trim();
         const tParts = timeStr.split(/[:.]/);
         let hour = parseInt(tParts[0] || '0', 10);
@@ -931,31 +992,6 @@ Reset CCTV dan cleaning -`;
       }
     }
 
-    /**
-     * Parsing daftar konfigurasi alias nama store
-     */
-    function parseStoreAliases(text) {
-      const map = new Map();
-      const lines = text.split(/\r?\n/);
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed || trimmed.startsWith('#')) continue;
-        const eqIdx = trimmed.indexOf('=');
-        if (eqIdx === -1) continue;
-        const key = trimmed.slice(0, eqIdx).trim().toLowerCase();
-        const val = trimmed.slice(eqIdx + 1).trim();
-        if (key && val) {
-          map.set(key, val);
-        }
-      }
-      return map;
-    }
-
-    /**
-     * Merapikan kapitalisasi dan typo nama store dengan menjaga pasangan
-     * yang tidak boleh digabung tetap terpisah, serta mencocokkan ke daftar
-     * store yang sudah ada dan membersihkan indikator media/album WhatsApp.
-     */
     function stripMediaTokens(text) {
       return String(text || '')
         .replace(/<[^>]*\b(pesan\s*album|gambar\s*tidak\s*disertakan|video\s*tidak\s*disertakan|audio\s*tidak\s*disertakan|stiker\s*tidak\s*disertakan|dokumen\s*tidak\s*disertakan|media\s*tidak\s*disertakan|media\s*omitted)\b[^>]*>/gi, ' ')
@@ -964,10 +1000,31 @@ Reset CCTV dan cleaning -`;
         .trim();
     }
 
-    /**
-     * Mengekstrak daftar teknisi yang disebut dengan tanda "@" (kunjungan bareng)
-     * dan mencocokkannya dengan daftar teknisi terdaftar.
-     */
+    function matchTechnician(senderName) {
+      if (!senderName) return null;
+      const cleanSender = senderName.replace(/^~\s*/, '').trim().toLowerCase();
+
+      if (
+        cleanSender === 'anda' ||
+        cleanSender === 'saya' ||
+        cleanSender === 'you' ||
+        cleanSender === 'admin grup'
+      ) {
+        return null;
+      }
+
+      for (const tech of state.technicians) {
+        const allNames = [tech.canonical.toLowerCase(), tech.label.toLowerCase(), ...tech.aliases.map(a => a.toLowerCase())];
+        for (const candidate of allNames) {
+          if (!candidate) continue;
+          if (cleanSender === candidate || cleanSender.includes(candidate)) {
+            return tech;
+          }
+        }
+      }
+      return null;
+    }
+
     function extractMentionedTechnicians(text, primaryTechCanonical) {
       const mentioned = [];
       if (!text) return mentioned;
@@ -975,7 +1032,6 @@ Reset CCTV dan cleaning -`;
       const atMatches = Array.from(String(text).matchAll(/@([^\n@]+)/g));
       for (const m of atMatches) {
         let rawMention = (m[1] || '').trim();
-        // Potong jika ada tanda baca pemisah atau frasa lanjutan setelah nama teknisi
         rawMention = rawMention
           .replace(/[:;]+.*$/, '')
           .replace(/\b(dan|serta|bersama|dengan|bareng|sama|di|ke|untuk|buat|lampu|trafo|plafon|pintu|kabel|cctv|ac|neonbox)\b.*$/i, '')
@@ -1012,14 +1068,11 @@ Reset CCTV dan cleaning -`;
 
     function normalizeStoreName(rawStore) {
       let cleaned = stripMediaTokens(stripMentionTokens(rawStore || ''));
-      // Bersihkan tanda titik/koma/kurung berlebih di awal/akhir atau tanda pemisah
       cleaned = cleaned.replace(/^[<>:.\-–—\s]+|[:.\-–—\s]+$/g, '').trim();
       if (!cleaned) return '';
 
-      // Potong frasa rekan kerja (mis. "bersama Najib", "dengan ...", "bareng ...") agar tidak menjadi nama store terpisah
       cleaned = cleaned.replace(/\s+(?:bersama|dengan|bareng|sama)\s+.+$/i, '').trim();
 
-      // Hapus awalan "kacamatamoo" / "moo" bila diikuti nama store agar seragam dengan daftar resmi
       const strippedPrefix = cleaned.replace(/^(kacamatamoo|moo)\s+/i, '').trim();
       const candidateLower = (strippedPrefix || cleaned).toLowerCase();
       const fullLower = cleaned.toLowerCase();
@@ -1031,7 +1084,6 @@ Reset CCTV dan cleaning -`;
         return state.storeAliasMap.get(candidateLower);
       }
 
-      // Cocokkan terhadap daftar nama store resmi yang sudah ada (termasuk jika nama store berada di dalam kalimat)
       const officialStores = Array.from(new Set(Array.from(state.storeAliasMap.values()).filter(Boolean)));
       const sortedOfficial = officialStores.sort((a, b) => b.length - a.length);
       for (const officialName of sortedOfficial) {
@@ -1041,7 +1093,6 @@ Reset CCTV dan cleaning -`;
         }
       }
 
-      // Perapian huruf kapital per kata dengan mempertahankan angka/kode khusus
       return (strippedPrefix || cleaned)
         .split(/\s+/)
         .map(word => {
@@ -1061,49 +1112,15 @@ Reset CCTV dan cleaning -`;
         .join(' ');
     }
 
-    /**
-     * Mencocokkan pengirim pesan WhatsApp ke teknisi MRO yang diizinkan
-     */
-    function matchTechnician(senderName) {
-      if (!senderName) return null;
-      const cleanSender = senderName.replace(/^~\s*/, '').trim().toLowerCase();
-
-      // Abaikan pesan sendiri atau notifikasi sistem
-      if (
-        cleanSender === 'anda' ||
-        cleanSender === 'saya' ||
-        cleanSender === 'you' ||
-        cleanSender === 'admin grup'
-      ) {
-        return null;
-      }
-
-      for (const tech of state.technicians) {
-        const allNames = [tech.canonical.toLowerCase(), tech.label.toLowerCase(), ...tech.aliases.map(a => a.toLowerCase())];
-        for (const candidate of allNames) {
-          if (!candidate) continue;
-          if (cleanSender === candidate || cleanSender.includes(candidate)) {
-            return tech;
-          }
-        }
-      }
-      return null;
-    }
-
-    /**
-     * Mendeteksi rekan kerja bersama ("Dengan" / Staff MRO 2) di dalam isi pesan
-     */
     function detectCoWorkers(messageText, primaryTechCanonical) {
       const found = extractMentionedTechnicians(messageText, primaryTechCanonical);
       const lowerMsg = messageText.toLowerCase();
 
-      // Pola eksplisit seperti "bersama ...", "dengan ...", "bareng ..."
       for (const tech of state.technicians) {
         if (tech.canonical === primaryTechCanonical) continue;
         const candidates = [tech.canonical.toLowerCase(), tech.label.toLowerCase(), ...tech.aliases.map(a => a.toLowerCase())];
         for (const cand of candidates) {
           if (!cand || cand.length < 4) continue;
-          // Cek apakah disebut dalam konteks rekan kerja atau nama teknisi lain
           const regex = new RegExp(`(?:bersama|dengan|bareng|sama|tim|rekan)?\\s*\\b${escapeRegExp(cand)}\\b`, 'i');
           if (regex.test(lowerMsg)) {
             if (!found.includes(tech.canonical)) {
@@ -1114,7 +1131,6 @@ Reset CCTV dan cleaning -`;
         }
       }
 
-      // Tangkap nama tambahan setelah kata "bersama" atau "dengan" jika bukan teknisi terdaftar
       const coMatch = messageText.match(/(?:bersama|dengan|bareng)\s+(?:mas|pak|mbak|bu)?\s*([A-Z][a-zA-Z0-9\s]{1,25})/i);
       if (coMatch && coMatch[1]) {
         const extraName = coMatch[1].split(/[,.\n;]/)[0].trim();
@@ -1132,13 +1148,6 @@ Reset CCTV dan cleaning -`;
       return found.join(', ');
     }
 
-    function escapeRegExp(string) {
-      return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    }
-
-    /**
-     * Mendeteksi apakah pesan memiliki lampiran Foto / Video
-     */
     function detectMediaAttachment(text) {
       const mediaPatterns = [
         /<media omitted>/i,
@@ -1184,18 +1193,12 @@ Reset CCTV dan cleaning -`;
       return /[✅❎❌☑✖]/.test(line) || /\bprogres\b/i.test(line);
     }
 
-    /**
-     * Menggabungkan baris lanjutan (soft-wrap) pada list pekerjaan agar item yang
-     * terpotong ke baris berikutnya (seperti pada tangkapan layar WhatsApp) tetap menyatu,
-     * sedangkan setiap tanda "-" menandai awal item pekerjaan baru (pekerjaan ke-1, ke-2, dst.).
-     */
     function buildWorkItemsFromLines(workLines) {
       const items = [];
       for (const line of workLines) {
         const trimmed = stripMentionTokens(line.trim());
         if (!trimmed || isMediaPlaceholderLine(trimmed) || /^(sama|bersama|dengan|bareng)$/i.test(trimmed)) continue;
 
-        // Jika satu baris memuat beberapa item yang dipisahkan tanda " - " (spasi-strip-spasi), pisahkan per tanda "-"
         const inlineDashSegments = trimmed.includes(' - ') && !/^-\s*[^-]/.test(trimmed.replace(/\s-\s/g, ' | '))
           ? trimmed.split(/\s+-\s+/).map((seg, idx) => (idx === 0 && !trimmed.startsWith('-') ? seg : `- ${seg}`))
           : [trimmed];
@@ -1217,12 +1220,6 @@ Reset CCTV dan cleaning -`;
       return items;
     }
 
-    /**
-     * Menentukan status item pekerjaan:
-     * - Diawali tanda "-" (list pekerjaan teknisi yang sudah dikerjakan) atau "✅" => "Selesai"
-     * - "❌" atau "❎" => "Belum / Kendala"
-     * - Menulis "progres" => "Dalam proses"
-     */
     function determineItemStatus(itemText) {
       const startsWithDash = /^\s*-\s*/.test(itemText);
       const hasDone = itemText.includes('✅') || itemText.includes('☑') || itemText.includes('✔');
@@ -1234,7 +1231,6 @@ Reset CCTV dan cleaning -`;
       if (hasDone && hasProblem) return 'Belum / Kendala';
       if (hasProgress) return 'Dalam proses';
 
-      // Evaluasi aturan kustom status tambahan jika ada
       for (const rule of state.rules || []) {
         if (!Array.isArray(rule.keywords) || !rule.keywords.length) continue;
         const matched = rule.keywords.some(kw => kw && itemText.toLowerCase().includes(kw.toLowerCase()));
@@ -1259,9 +1255,6 @@ Reset CCTV dan cleaning -`;
       return false;
     }
 
-    /**
-     * Membersihkan teks item pekerjaan dari tanda emoji status & bullet
-     */
     function cleanWorkItemText(rawItem) {
       return rawItem
         .replace(/^[\s\-•*▪▸]+/, '')
@@ -1276,13 +1269,10 @@ Reset CCTV dan cleaning -`;
      * =========================================================================
      */
     function parseWhatsAppChat(rawText) {
-      // Regex header pesan WhatsApp:
-      // 1) [DD/MM/YYYY, HH:MM:SS] Nama: Pesan
-      // 2) DD/MM/YYYY, HH:MM - Nama: Pesan
       const bracketHeaderRegex = /^\[(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4}),\s*(\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:\s*(?:AM|PM|pagi|siang|sore|malam))?)\]\s*([^:]+):\s*(.*)$/i;
       const dashHeaderRegex = /^(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4}),?\s*(\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:\s*(?:AM|PM|pagi|siang|sore|malam))?)\s*[-–]\s*([^:]+):\s*(.*)$/i;
 
-      const lines = rawText.split(/\r?\n/);
+      const lines = String(rawText || '').split(/\r?\n/);
       const messages = [];
       let currentMsg = null;
       let countedMessages = 0;
@@ -1312,7 +1302,7 @@ Reset CCTV dan cleaning -`;
       for (const msg of messages) {
         if (!msg.dt) continue;
         const tech = matchTechnician(msg.sender);
-        if (!tech) continue; // Aturan #3: Hanya teknisi yang diizinkan
+        if (!tech) continue;
 
         const fullBody = msg.bodyLines.join('\n').trim();
         if (!fullBody) continue;
@@ -1325,7 +1315,6 @@ Reset CCTV dan cleaning -`;
 
         if (rawLines.length === 0) continue;
 
-        // Cari baris yang cocok dengan nama store pada daftar yang sudah ada
         let storeLineIdx = rawLines.findIndex(l => Boolean(normalizeStoreName(l)));
         let storeName = storeLineIdx >= 0 ? normalizeStoreName(rawLines[storeLineIdx]) : '';
         if (!storeName) {
@@ -1336,7 +1325,6 @@ Reset CCTV dan cleaning -`;
         const remainingLines = rawLines.filter((_, idx) => idx !== storeLineIdx);
         let workLines = buildWorkItemsFromLines(remainingLines);
 
-        // Jika hanya ada 1 baris dan tidak terlihat seperti nama store saja, jadikan item pekerjaan
         if (workLines.length === 0 && remainingLines.length === 0 && rawLines.length > 0) {
           workLines = buildWorkItemsFromLines([rawLines[0]]);
         }
@@ -1351,7 +1339,6 @@ Reset CCTV dan cleaning -`;
           const workText = cleanWorkItemText(stripMentionTokens(wLine));
           if (!workText || shouldIgnoreWorkItem(workText)) continue;
 
-          // Sertakan teknisi utama dan teknisi kunjungan bareng (dari tanda @ / rekan)
           const targetTechs = [tech.canonical];
           for (const coName of coTechList) {
             const matchedCo = matchTechnician(coName);
@@ -1366,7 +1353,6 @@ Reset CCTV dan cleaning -`;
               .filter(t => t !== targetTech)
               .join(', ');
 
-            // Aturan #6: Laporan terkirim ganda (isi sama di hari yang sama & teknisi sama) hanya dihitung sekali
             const dedupKey = `${msg.dt.isoDate}|${targetTech.toLowerCase()}|${storeName.toLowerCase()}|${workText.toLowerCase()}`;
             if (seenDetailKeys.has(dedupKey)) {
               duplicatesRemoved++;
@@ -1388,7 +1374,6 @@ Reset CCTV dan cleaning -`;
             };
             detailList.push(detailRow);
 
-            // Aturan #2: Satu baris di Rekap Harian = satu laporan teknisi untuk satu store pada satu tanggal
             const rekapKey = `${msg.dt.isoDate}|${targetTech}|${storeName}`;
             if (!rekapMap.has(rekapKey)) {
               rekapMap.set(rekapKey, {
@@ -1421,7 +1406,6 @@ Reset CCTV dan cleaning -`;
         }
       }
 
-      // Finalisasi status gabungan untuk Rekap Harian
       const rekapList = Array.from(rekapMap.values()).map(r => {
         let combinedStatus = '-';
         if (r.statuses.includes('Belum / Kendala')) {
@@ -1445,7 +1429,6 @@ Reset CCTV dan cleaning -`;
         };
       });
 
-      // Urutkan berdasarkan tanggal lalu jam
       detailList.sort((a, b) => (a.isoDate + a.jam).localeCompare(b.isoDate + b.jam));
       rekapList.sort((a, b) => (a.isoDate + a.jam).localeCompare(b.isoDate + b.jam));
 
@@ -1522,7 +1505,7 @@ Reset CCTV dan cleaning -`;
     }
 
     function getFilteredData() {
-      const { tech, store, status, dateFrom, dateTo, search } = state.filters;
+      const { tech, store, dateFrom, dateTo, search } = state.filters;
       const q = (search || '').trim().toLowerCase();
 
       const filteredDetail = state.detailPekerjaan.filter(d => {
@@ -1553,28 +1536,27 @@ Reset CCTV dan cleaning -`;
           }
         }
         return allowedKeys.has(`${r.isoDate}|${r.teknisi}|${r.namaStore}`) || (!q && tech === 'ALL' && store === 'ALL' && !dateFrom && !dateTo);
-    });
+      });
 
-    return { filteredRekap, filteredDetail };
-  }
+      return { filteredRekap, filteredDetail };
+    }
 
-  function renderStatusBadge(status) {
-    if (status === 'Selesai') {
-      return '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Selesai</span>';
+    function renderStatusBadge(status) {
+      if (status === 'Selesai') {
+        return '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Selesai</span>';
+      }
+      if (status === 'Belum / Kendala') {
+        return '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">Belum / Kendala</span>';
+      }
+      if (status === 'Dalam proses') {
+        return '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">Dalam proses</span>';
+      }
+      return '<span class="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">-</span>';
     }
-    if (status === 'Belum / Kendala') {
-      return '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">Belum / Kendala</span>';
-    }
-    if (status === 'Dalam proses') {
-      return '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">Dalam proses</span>';
-    }
-    return '<span class="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">-</span>';
-  }
 
-  function renderAll() {
+    function renderAll() {
       const { filteredRekap, filteredDetail } = getFilteredData();
 
-      // Update header stats & KPIs
       document.getElementById('sourceFileName').textContent = state.fileName;
       document.getElementById('totalRawLines').textContent = `${state.totalRawLines} pesan`;
       document.getElementById('duplicatesRemoved').textContent = `${state.duplicatesRemoved} item`;
@@ -1602,17 +1584,165 @@ Reset CCTV dan cleaning -`;
       renderDetailPekerjaanTable(filteredDetail);
       renderMatrixView(filteredDetail);
       renderMonthlyView(filteredDetail);
+      renderRekapStoreTable(filteredDetail);
     }
 
-    function dedupeStorePerTechDate(rows) {
-      const seenStoreTechDate = new Set();
-      return rows.filter(item => {
-        const tech = item.staffMro1 || item.teknisi || '';
-        const key = `${item.isoDate || item.tanggal}|${tech}|${item.namaStore}`;
-        if (seenStoreTechDate.has(key)) return false;
-        seenStoreTechDate.add(key);
-        return true;
+    function buildStoreSummaryRows(detailRows) {
+      const storeMap = new Map();
+
+      for (const d of detailRows) {
+        const key = d.namaStore || 'Store Tidak Diketahui';
+        if (!storeMap.has(key)) {
+          storeMap.set(key, {
+            namaStore: key,
+            dateBucketMap: new Map(),
+            totalItems: 0,
+            selesai: 0,
+            kendala: 0,
+            proses: 0,
+            mediaCount: 0
+          });
+        }
+        const rec = storeMap.get(key);
+        const iso = d.isoDate || '0000-00-00';
+        if (!rec.dateBucketMap.has(iso)) {
+          rec.dateBucketMap.set(iso, {
+            iso,
+            techs: new Set(),
+            works: []
+          });
+        }
+        const bucket = rec.dateBucketMap.get(iso);
+        if (d.staffMro1) bucket.techs.add(d.staffMro1);
+        if (d.staffMro2) {
+          d.staffMro2.split(',').map(s => s.trim()).filter(Boolean).forEach(t => bucket.techs.add(t));
+        }
+
+        const workEntry = d.status && d.status !== '-' && d.status !== 'Selesai'
+          ? `${d.pekerjaan} [${d.status}]`
+          : d.pekerjaan;
+        if (workEntry && !bucket.works.includes(workEntry)) {
+          bucket.works.push(workEntry);
+        }
+
+        rec.totalItems++;
+        if (d.status === 'Selesai') rec.selesai++;
+        else if (d.status === 'Belum / Kendala') rec.kendala++;
+        else if (d.status === 'Dalam proses') rec.proses++;
+
+        if (d.fotoVideo === 'Ya') rec.mediaCount++;
+      }
+
+      const list = Array.from(storeMap.values()).map(rec => {
+        const sortedIsoDates = Array.from(rec.dateBucketMap.keys()).sort();
+        const alignedSchedule = sortedIsoDates.map(iso => {
+          const bucket = rec.dateBucketMap.get(iso);
+          const [y, m, day] = iso.split('-');
+          const displayDate = iso === '0000-00-00' ? '-' : `${day}/${m}/${y}`;
+          const techs = Array.from(bucket ? bucket.techs : []).sort();
+          const works = bucket ? bucket.works : [];
+          return {
+            iso,
+            displayDate,
+            techsText: techs.join(', '),
+            works,
+            worksText: works.join('\n'),
+            lineText: techs.length ? `${displayDate} — ${techs.join(', ')}` : displayDate
+          };
+        });
+
+        return {
+          namaStore: rec.namaStore,
+          visitCount: sortedIsoDates.length,
+          alignedSchedule,
+          tanggalTeknisiAligned: alignedSchedule.map(item => item.lineText).join(' | '),
+          daftarPekerjaan: alignedSchedule
+            .flatMap(item => (item.works && item.works.length
+              ? item.works.map((w, idx) => `${idx === 0 ? item.displayDate : ''}: ${w}`)
+              : []))
+            .join('\n'),
+          totalItems: rec.totalItems,
+          selesai: rec.selesai,
+          kendalaProses: rec.kendala + rec.proses,
+          kendalaDetail: `Kendala: ${rec.kendala}, Proses: ${rec.proses}`,
+          fotoVideo: rec.mediaCount > 0 ? `Ya (${rec.mediaCount})` : 'Tidak'
+        };
       });
+
+      const sortMode = state.filters.storeSort || 'ITEMS_DESC';
+      if (sortMode === 'VISITS_DESC') {
+        list.sort((a, b) => b.visitCount - a.visitCount || b.totalItems - a.totalItems || a.namaStore.localeCompare(b.namaStore));
+      } else if (sortMode === 'NAME_ASC') {
+        list.sort((a, b) => a.namaStore.localeCompare(b.namaStore));
+      } else {
+        list.sort((a, b) => b.totalItems - a.totalItems || b.visitCount - a.visitCount || a.namaStore.localeCompare(b.namaStore));
+      }
+
+      return list;
+    }
+
+    function renderRekapStoreTable(detailRows) {
+      const tbody = document.getElementById('tbodyRekapStore');
+      const countEl = document.getElementById('countRekapStore');
+      if (!tbody) return;
+
+      const storeRows = buildStoreSummaryRows(detailRows);
+      if (countEl) {
+        countEl.textContent = `${storeRows.length} store`;
+      }
+
+      if (!storeRows.length) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-10 px-4 text-center text-slate-500 text-sm">Belum ada data rekap store yang sesuai dengan filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = storeRows.map(s => {
+        const scheduleList = s.alignedSchedule && s.alignedSchedule.length ? s.alignedSchedule : [];
+
+        // Kelompokkan per tanggal kunjungan (seperti pola baris Ponorogo: tanggal & teknisi sejajar dengan awal blok pekerjaan tanggal tersebut)
+        const visitGroups = scheduleList.map(item => {
+          const workItems = item.works && item.works.length ? item.works : ['-'];
+          return {
+            visitDate: item.displayDate,
+            visitTechs: item.techsText || '-',
+            workDate: item.displayDate,
+            works: workItems
+          };
+        });
+
+        const scheduleHtml = visitGroups.length
+          ? `<div class="divide-y divide-slate-200/80">${visitGroups.map(grp => `
+              <div class="py-2 first:pt-0 last:pb-0 text-xs">
+                <div class="grid grid-cols-[88px_1fr] items-start gap-2">
+                  <span class="font-mono font-semibold text-slate-800 whitespace-nowrap leading-5">${escapeHtml(grp.visitDate)}</span>
+                  <span class="text-slate-700 leading-5">${escapeHtml(grp.visitTechs)}</span>
+                </div>
+              </div>
+            `).join('')}</div>`
+          : '<span class="text-xs text-slate-400">-</span>';
+
+        const worksHtml = visitGroups.length
+          ? `<div class="divide-y divide-slate-200/80">${visitGroups.map(grp => `
+              <div class="py-2 first:pt-0 last:pb-0 space-y-1.5 text-xs">
+                ${grp.works.map((w, idx) => `
+                  <div class="grid grid-cols-[88px_1fr] items-start gap-2">
+                    <span class="font-mono font-semibold text-emerald-700 whitespace-nowrap leading-5">${escapeHtml(idx === 0 ? grp.workDate : '')}</span>
+                    <span class="text-slate-700 leading-5">${escapeHtml(w)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            `).join('')}</div>`
+          : '<span class="text-xs text-slate-400">-</span>';
+
+        return `
+          <tr class="hover:bg-slate-50/90 transition">
+            <td class="py-3 px-3.5 whitespace-nowrap font-semibold text-emerald-800 align-top">${escapeHtml(s.namaStore)}</td>
+            <td class="py-3 px-3.5 align-top">${scheduleHtml}</td>
+            <td class="py-3 px-3.5 align-top">${worksHtml}</td>
+            <td class="py-3 px-3.5 whitespace-nowrap font-bold text-slate-900 align-top">${escapeHtml(s.totalItems)}</td>
+          </tr>
+        `;
+      }).join('');
     }
 
     function renderRekapHarianTable(rows) {
@@ -1672,11 +1802,6 @@ Reset CCTV dan cleaning -`;
       renderMatrixGridInto(container, scoped, 'Belum ada data bulanan / antar waktu untuk ditampilkan.');
     }
 
-    /**
-     * Merender Matriks Tim MRO per Tanggal dengan pasangan kolom Store & Pengerjaan
-     * berdasarkan rincian item dari Detail Pekerjaan, tanpa duplikasi nama store
-     * dalam 1 tanggal untuk 1 teknisi.
-     */
     function renderMatrixGridInto(container, detailRows, emptyMessage) {
       const dates = Array.from(new Set(detailRows.map(d => d.isoDate))).sort();
       const techs = Array.from(new Set(detailRows.map(d => d.staffMro1))).sort();
@@ -1686,9 +1811,6 @@ Reset CCTV dan cleaning -`;
         return;
       }
 
-      // Kelompokkan item dari Detail Pekerjaan per teknisi & per tanggal:
-      // setiap item pekerjaan menjadi 1 baris tersendiri, sedangkan nama store
-      // hanya muncul sekali pada kemunculan pertama store tersebut di tanggal & teknisi yang sama.
       const gridData = new Map();
 
       for (const tech of techs) {
@@ -1730,10 +1852,7 @@ Reset CCTV dan cleaning -`;
       };
 
       let html = `<table class="min-w-full border-collapse text-xs border border-slate-300">`;
-
-      // Header Row 1: Tanggal (urut sesuai kalender; Minggu merah, lainnya hijau)
-      html += `<thead>`;
-      html += `<tr>`;
+      html += `<thead><tr>`;
       html += `<th rowspan="2" class="border border-slate-300 bg-emerald-100 text-emerald-950 font-bold px-3 py-2 text-center sticky left-0 z-10 min-w-[165px]">Tim MRO</th>`;
       for (const dt of dates) {
         const headerColorClass = isRedDate(dt)
@@ -1741,16 +1860,12 @@ Reset CCTV dan cleaning -`;
           : 'bg-emerald-100 text-emerald-950';
         html += `<th colspan="2" class="border border-slate-300 ${headerColorClass} font-bold px-3 py-2 text-center">${escapeHtml(formatIsoToDisplay(dt))}</th>`;
       }
-      html += `</tr>`;
-
-      // Header Row 2: Store | Pengerjaan
-      html += `<tr>`;
+      html += `</tr><tr>`;
       for (let i = 0; i < dates.length; i++) {
         html += `<th class="border border-slate-300 bg-slate-100 text-slate-700 font-semibold px-2.5 py-1.5 text-center min-w-[125px]">Store</th>`;
         html += `<th class="border border-slate-300 bg-slate-100 text-slate-700 font-semibold px-2.5 py-1.5 text-center min-w-[220px]">Pengerjaan</th>`;
       }
-      html += `</tr>`;
-      html += `</thead><tbody>`;
+      html += `</tr></thead><tbody>`;
 
       for (const tech of techs) {
         const byDate = gridData.get(tech);
@@ -1795,7 +1910,7 @@ Reset CCTV dan cleaning -`;
 
     /**
      * =========================================================================
-     * EKSPOR CSV & EXCEL (.XLS WORKBOOK XML)
+     * EKSPOR CSV & EXCEL (.XLSX)
      * =========================================================================
      */
     function toCsvCell(val) {
@@ -1843,14 +1958,6 @@ Reset CCTV dan cleaning -`;
       showToast('File CSV berhasil diunduh.');
     }
 
-    function xmlEsc(val) {
-      return String(val ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
     function exportExcelXml() {
       const { filteredRekap, filteredDetail } = getFilteredData();
       if (!filteredRekap.length && !filteredDetail.length) {
@@ -1858,7 +1965,6 @@ Reset CCTV dan cleaning -`;
         return;
       }
 
-      // Bangun data 3 sheet untuk workbook Excel modern (.xlsx)
       const rekapAoa = [
         ['Tanggal', 'Teknisi', 'Dengan', 'Nama Store', 'Ringkasan Pekerjaan', 'Status', 'Foto / Video']
       ].concat(
@@ -1913,7 +2019,6 @@ Reset CCTV dan cleaning -`;
         rowCursor += maxR;
       }
 
-      // Gunakan pustaka SheetJS (XLSX) jika tersedia untuk menghasilkan file .xlsx asli
       if (typeof window.XLSX !== 'undefined' && window.XLSX && window.XLSX.utils) {
         try {
           const wb = window.XLSX.utils.book_new();
@@ -1942,37 +2047,136 @@ Reset CCTV dan cleaning -`;
           window.XLSX.utils.book_append_sheet(wb, wsMatrix, 'Matriks Tim MRO');
 
           const monthlyScoped = getMonthlyScopedDetail(filteredDetail);
-          const monthlyMap = new Map();
-          for (const it of monthlyScoped) {
-            const ym = it.isoDate.slice(0, 7);
-            if (!monthlyMap.has(ym)) {
-              monthlyMap.set(ym, { ym, total: 0, selesai: 0, kendala: 0, proses: 0, strip: 0, media: 0, stores: new Set() });
-            }
-            const mRec = monthlyMap.get(ym);
-            mRec.total++;
-            if (it.status === 'Selesai') mRec.selesai++;
-            else if (it.status === 'Belum / Kendala') mRec.kendala++;
-            else if (it.status === 'Dalam proses') mRec.proses++;
-            else mRec.strip++;
-            if (it.fotoVideo === 'Ya') mRec.media++;
-            mRec.stores.add(it.namaStore);
+          const monthlyDates = Array.from(new Set(monthlyScoped.map(d => d.isoDate))).sort();
+          const monthlyTechs = Array.from(new Set(monthlyScoped.map(d => d.staffMro1))).sort();
+          const monthlyAoa = [];
+
+          const mHeader1 = ['Tim MRO'];
+          const mHeader2 = [''];
+          const mMerges = [];
+          let mColCursor = 1;
+
+          for (const dt of monthlyDates) {
+            const [y, m, d] = dt.split('-');
+            mHeader1.push(`${d}/${m}/${y}`, '');
+            mHeader2.push('Store', 'Pengerjaan');
+            mMerges.push({ s: { r: 0, c: mColCursor }, e: { r: 0, c: mColCursor + 1 } });
+            mColCursor += 2;
           }
-          const monthlyAoa = [
-            ['Bulan', 'Total Item', 'Selesai', 'Belum / Kendala', 'Dalam Proses', 'Tanda "-"', 'Foto / Video', 'Store Tercakup']
-          ].concat(
-            Array.from(monthlyMap.values())
-              .sort((a, b) => a.ym.localeCompare(b.ym))
-              .map(m => [
-                formatMonthLabel(m.ym), m.total, m.selesai, m.kendala, m.proses, m.strip, m.media,
-                Array.from(m.stores).sort().join(', ')
-              ])
-          );
+          monthlyAoa.push(mHeader1);
+          monthlyAoa.push(mHeader2);
+
+          let mRowCursor = 2;
+          for (const tech of monthlyTechs) {
+            const byDate = new Map();
+            let maxR = 1;
+            for (const dt of monthlyDates) {
+              const seenStoresOnDate = new Set();
+              const list = [];
+              for (const d of monthlyScoped) {
+                if (d.staffMro1 === tech && d.isoDate === dt) {
+                  const workLabel = d.status !== '-' && d.status !== 'Selesai'
+                    ? `${d.pekerjaan} [${d.status}]`
+                    : d.pekerjaan;
+                  const isFirstOccurrenceOfStore = !seenStoresOnDate.has(d.namaStore);
+                  seenStoresOnDate.add(d.namaStore);
+                  list.push({
+                    store: isFirstOccurrenceOfStore ? d.namaStore : '',
+                    work: workLabel
+                  });
+                }
+              }
+              byDate.set(dt, list);
+              if (list.length > maxR) maxR = list.length;
+            }
+
+            for (let idx = 0; idx < maxR; idx++) {
+              const cells = [idx === 0 ? tech : ''];
+              for (const dt of monthlyDates) {
+                const it = (byDate.get(dt) || [])[idx];
+                cells.push(it ? it.store : '', it ? it.work : '');
+              }
+              monthlyAoa.push(cells);
+            }
+
+            if (maxR > 1) {
+              mMerges.push({ s: { r: mRowCursor, c: 0 }, e: { r: mRowCursor + maxR - 1, c: 0 } });
+            }
+            mRowCursor += maxR;
+          }
+
           const wsMonthly = window.XLSX.utils.aoa_to_sheet(monthlyAoa);
-          wsMonthly['!cols'] = [
-            { wch: 20 }, { wch: 13 }, { wch: 11 }, { wch: 16 },
-            { wch: 14 }, { wch: 12 }, { wch: 13 }, { wch: 45 }
-          ];
+          wsMonthly['!merges'] = mMerges;
+          const monthlyCols = [{ wch: 24 }];
+          for (let i = 0; i < monthlyDates.length; i++) {
+            monthlyCols.push({ wch: 22 }, { wch: 34 });
+          }
+          wsMonthly['!cols'] = monthlyCols;
           window.XLSX.utils.book_append_sheet(wb, wsMonthly, 'Rekap Bulanan');
+
+          const storeRows = buildStoreSummaryRows(filteredDetail);
+          const storeAoa = [
+            ['Nama Store', 'Tanggal Kunjungan', 'Tim / Teknisi MRO', 'Tanggal Pekerjaan', 'Daftar Pekerjaan', 'Total Item']
+          ];
+          const storeMerges = [];
+          const storeRowHeights = [{ hpt: 24 }];
+          let sRowCursor = 1;
+
+          for (const s of storeRows) {
+            const scheduleList = s.alignedSchedule && s.alignedSchedule.length ? s.alignedSchedule : [];
+            const alignedStoreRows = [];
+
+            // Setiap kelompok tanggal menampilkan tanggal kunjungan & teknisi sejajar di baris pertama tanggal tersebut
+            for (const item of scheduleList) {
+              const workItems = item.works && item.works.length ? item.works : ['-'];
+              workItems.forEach((w, idx) => {
+                const techStr = idx === 0 ? (item.techsText || '-') : '';
+                const workStr = String(w || '');
+                const techLines = techStr ? Math.ceil(techStr.length / 24) : 1;
+                const workLines = workStr ? Math.ceil(workStr.length / 48) : 1;
+                const maxLines = Math.max(1, techLines, workLines);
+
+                alignedStoreRows.push({
+                  visitDate: idx === 0 ? item.displayDate : '',
+                  visitTechs: techStr,
+                  workDate: idx === 0 ? item.displayDate : '',
+                  workText: workStr,
+                  rowHeight: Math.max(20, maxLines * 15 + 6)
+                });
+              });
+            }
+
+            const blockRows = Math.max(1, alignedStoreRows.length);
+            for (let idx = 0; idx < blockRows; idx++) {
+              const rowItem = alignedStoreRows[idx];
+              storeAoa.push([
+                idx === 0 ? s.namaStore : '',
+                rowItem ? rowItem.visitDate : '',
+                rowItem ? rowItem.visitTechs : '',
+                rowItem ? rowItem.workDate : '',
+                rowItem ? rowItem.workText : '',
+                idx === 0 ? s.totalItems : ''
+              ]);
+              storeRowHeights.push({ hpt: rowItem ? rowItem.rowHeight : 20 });
+            }
+
+            if (blockRows > 1) {
+              storeMerges.push(
+                { s: { r: sRowCursor, c: 0 }, e: { r: sRowCursor + blockRows - 1, c: 0 } },
+                { s: { r: sRowCursor, c: 5 }, e: { r: sRowCursor + blockRows - 1, c: 5 } }
+              );
+            }
+            sRowCursor += blockRows;
+          }
+
+          const wsStore = window.XLSX.utils.aoa_to_sheet(storeAoa);
+          wsStore['!merges'] = storeMerges;
+          wsStore['!rows'] = storeRowHeights;
+          wsStore['!cols'] = [
+            { wch: 24 }, { wch: 18 }, { wch: 26 },
+            { wch: 18 }, { wch: 52 }, { wch: 12 }
+          ];
+          window.XLSX.utils.book_append_sheet(wb, wsStore, 'Rekap Store');
 
           window.XLSX.writeFile(wb, 'rekap-laporan-mro.xlsx');
           showToast('File Excel modern (.xlsx) berhasil diunduh.');
@@ -1982,8 +2186,6 @@ Reset CCTV dan cleaning -`;
         }
       }
 
-      // Fallback aman jika pustaka CDN SheetJS tidak dapat dimuat (mode offline):
-      // menghasilkan CSV UTF-8 dengan BOM yang dapat langsung dibuka di Excel modern
       const fallbackLines = ['=== REKAP HARIAN ==='].concat(
         rekapAoa.map(r => r.map(toCsvCell).join(',')),
         ['', '=== DETAIL PEKERJAAN ==='],
@@ -2017,9 +2219,6 @@ Reset CCTV dan cleaning -`;
         const parts = trimmed.split('|');
         const label = parts[0].trim();
         const aliasPart = parts[1] ? parts[1].split(',').map(s => s.trim().toLowerCase()).filter(Boolean) : [];
-        const canonical = aliasPart.find(a => a.length > 2)
-          ? aliasPart[0].split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
-          : label;
         parsedTechs.push({
           canonical: label,
           label,
@@ -2034,8 +2233,12 @@ Reset CCTV dan cleaning -`;
       const rawStore = document.getElementById('storeAliasInput').value;
       state.storeAliasMap = parseStoreAliases(rawStore);
 
+      savePersistentConfig();
       if (state.rawText) {
         parseWhatsAppChat(state.rawText);
+      } else {
+        populateFilterDropdowns();
+        renderAll();
       }
       showToast('Konfigurasi teknisi & nama store diterapkan.');
     }
@@ -2146,7 +2349,6 @@ Reset CCTV dan cleaning -`;
     }
 
     function bindEvents() {
-      // File input & drag-drop
       const fileInput = document.getElementById('fileInput');
       const dropZone = document.getElementById('dropZone');
 
@@ -2181,21 +2383,16 @@ Reset CCTV dan cleaning -`;
         reader.readAsText(file, 'UTF-8');
       });
 
-      // Sample / Sumber Chat Wa (.txt) button: buka pemilih file .txt lokal (atau muat contoh jika dibatalkan/kosong)
       document.getElementById('btnLoadSample').addEventListener('click', () => {
         if (fileInput) {
           fileInput.value = '';
           fileInput.click();
-        } else {
-          loadTextSource(SAMPLE_WHATSAPP_CHAT, 'contoh-chat-mro-november.txt');
         }
       });
 
-      // Export buttons
       document.getElementById('btnExportCsv').addEventListener('click', exportCsv);
       document.getElementById('btnExportExcel').addEventListener('click', exportExcelXml);
 
-      // Filters
       document.getElementById('filterTech').addEventListener('change', (e) => {
         state.filters.tech = e.target.value;
         renderAll();
@@ -2220,6 +2417,13 @@ Reset CCTV dan cleaning -`;
         state.filters.matrixRange = e.target.value;
         renderAll();
       });
+      const storeSortSelect = document.getElementById('storeSortSelect');
+      if (storeSortSelect) {
+        storeSortSelect.addEventListener('change', (e) => {
+          state.filters.storeSort = e.target.value;
+          renderAll();
+        });
+      }
 
       const monthlyMonthSelect = document.getElementById('monthlyMonthSelect');
       if (monthlyMonthSelect) {
@@ -2266,7 +2470,8 @@ Reset CCTV dan cleaning -`;
           matrixRange: 'ALL',
           month: 'ALL',
           customFrom: '',
-          customTo: ''
+          customTo: '',
+          storeSort: 'ITEMS_DESC'
         };
         document.getElementById('filterTech').value = 'ALL';
         document.getElementById('filterStore').value = 'ALL';
@@ -2274,13 +2479,13 @@ Reset CCTV dan cleaning -`;
         document.getElementById('filterDateTo').value = '';
         document.getElementById('filterSearch').value = '';
         document.getElementById('matrixDateSelect').value = 'ALL';
+        if (storeSortSelect) storeSortSelect.value = 'ITEMS_DESC';
         if (monthlyMonthSelect) monthlyMonthSelect.value = 'ALL';
         if (monthlyDateFrom) monthlyDateFrom.value = '';
         if (monthlyDateTo) monthlyDateTo.value = '';
         renderAll();
       });
 
-      // Tabs
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           const targetTab = btn.getAttribute('data-tab');
@@ -2299,7 +2504,6 @@ Reset CCTV dan cleaning -`;
         });
       });
 
-      // Config buttons
       document.getElementById('btnAddStore').addEventListener('click', () => {
         const nameEl = document.getElementById('newStoreNameInput');
         const aliasEl = document.getElementById('newStoreAliasInput');
@@ -2327,8 +2531,12 @@ Reset CCTV dan cleaning -`;
         nameEl.value = '';
         aliasEl.value = '';
 
+        savePersistentConfig();
         if (state.rawText) {
           parseWhatsAppChat(state.rawText);
+        } else {
+          populateFilterDropdowns();
+          renderAll();
         }
         showToast(`Store "${storeName}" berhasil ditambahkan.`);
       });
@@ -2337,12 +2545,17 @@ Reset CCTV dan cleaning -`;
       document.getElementById('btnResetConfig').addEventListener('click', () => {
         state.technicians = cloneTechnicians(DEFAULT_TECHNICIANS);
         state.storeAliasMap = parseStoreAliases(DEFAULT_STORE_ALIASES);
+        clearPersistentConfig();
         syncConfigInputs();
-        if (state.rawText) parseWhatsAppChat(state.rawText);
+        if (state.rawText) {
+          parseWhatsAppChat(state.rawText);
+        } else {
+          populateFilterDropdowns();
+          renderAll();
+        }
         showToast('Konfigurasi dikembalikan ke pengaturan default.');
       });
 
-      // Rules add / edit / delete / reset
       const addRulePanel = document.getElementById('addRulePanel');
       document.getElementById('btnToggleRuleEditor').addEventListener('click', () => {
         addRulePanel.classList.toggle('hidden');
@@ -2388,6 +2601,7 @@ Reset CCTV dan cleaning -`;
         actionEl.value = 'note';
         addRulePanel.classList.add('hidden');
 
+        savePersistentConfig();
         renderRulesManager();
         if (state.rawText) parseWhatsAppChat(state.rawText);
         showToast(`Aturan "${title}" berhasil ditambahkan.`);
@@ -2430,6 +2644,7 @@ Reset CCTV dan cleaning -`;
           }
 
           state.editingRuleId = null;
+          savePersistentConfig();
           renderRulesManager();
           if (state.rawText) parseWhatsAppChat(state.rawText);
           showToast('Perubahan aturan berhasil disimpan.');
@@ -2441,6 +2656,7 @@ Reset CCTV dan cleaning -`;
           const idNum = Number(deleteId);
           state.rules = state.rules.filter(r => Number(r.id) !== idNum);
           if (state.editingRuleId === idNum) state.editingRuleId = null;
+          savePersistentConfig();
           renderRulesManager();
           if (state.rawText) parseWhatsAppChat(state.rawText);
           showToast('Aturan dihapus.');
@@ -2450,19 +2666,19 @@ Reset CCTV dan cleaning -`;
       document.getElementById('btnResetRules').addEventListener('click', () => {
         state.rules = cloneRules(DEFAULT_RULES);
         state.editingRuleId = null;
+        savePersistentConfig();
         renderRulesManager();
         if (state.rawText) parseWhatsAppChat(state.rawText);
         showToast('Daftar aturan dikembalikan ke default.');
       });
 
-      // Toast close
       document.getElementById('toastClose').addEventListener('click', () => {
         document.getElementById('toastBanner').classList.add('hidden');
       });
     }
 
-    // Inisialisasi saat halaman dimuat
     window.addEventListener('DOMContentLoaded', () => {
+      loadPersistentConfig();
       syncConfigInputs();
       renderRulesManager();
       bindEvents();
